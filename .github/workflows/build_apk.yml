@@ -1,0 +1,98 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:   # Allow manual trigger from GitHub UI
+
+jobs:
+  build-apk:
+    name: Build APK with Buildozer
+    runs-on: ubuntu-22.04
+
+    steps:
+      # ── 1. Checkout repo ────────────────────────────────────
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # ── 2. Set up Python ────────────────────────────────────
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # ── 3. Install system dependencies ──────────────────────
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y \
+            git zip unzip openjdk-17-jdk \
+            python3-pip autoconf libtool pkg-config \
+            zlib1g-dev libncurses5-dev libncursesw5-dev \
+            cmake libffi-dev libssl-dev \
+            ccache
+
+      # ── 4. Set JAVA_HOME ────────────────────────────────────
+      - name: Set JAVA_HOME
+        run: |
+          echo "JAVA_HOME=$(dirname $(dirname $(readlink -f $(which java))))" >> $GITHUB_ENV
+
+      # ── 5. Cache Buildozer global dir (.buildozer) ───────────
+      - name: Cache Buildozer global directory
+        uses: actions/cache@v4
+        with:
+          path: ~/.buildozer
+          key: ${{ runner.os }}-buildozer-${{ hashFiles('buildozer.spec') }}
+          restore-keys: |
+            ${{ runner.os }}-buildozer-
+
+      # ── 6. Cache Android SDK/NDK ────────────────────────────
+      - name: Cache Android SDK & NDK
+        uses: actions/cache@v4
+        with:
+          path: ~/.android
+          key: ${{ runner.os }}-android-sdk-ndk-${{ hashFiles('buildozer.spec') }}
+          restore-keys: |
+            ${{ runner.os }}-android-sdk-ndk-
+
+      # ── 7. Install Buildozer & Cython ───────────────────────
+      - name: Install Buildozer and Cython
+        run: |
+          pip install --upgrade pip
+          pip install buildozer cython
+
+      # ── 8. Use main_kivy.py as main.py ──────────────────────
+      - name: Prepare main.py for Buildozer
+        run: |
+          echo "📋 Copying main_kivy.py → main.py for buildozer..."
+          cp main_kivy.py main.py
+          echo "✅ Done."
+
+      # ── 9. Accept Android licenses ──────────────────────────
+      - name: Accept Android SDK licenses
+        run: |
+          mkdir -p ~/.android
+          touch ~/.android/repositories.cfg
+          yes | buildozer android debug 2>&1 | head -5 || true
+
+      # ── 10. Build APK ────────────────────────────────────────
+      - name: Build APK
+        run: |
+          buildozer -v android debug 2>&1
+        env:
+          BUILDOZER_WARN_ON_ROOT: "0"
+
+      # ── 11. Upload APK artifact ──────────────────────────────
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: YTDownloader-APK
+          path: bin/*.apk
+          if-no-files-found: error
+          retention-days: 30

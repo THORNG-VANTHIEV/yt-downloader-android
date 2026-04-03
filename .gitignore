@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Buildozer build artifacts (large — rebuilt in CI)
+.buildozer/
+bin/
+
+# PyInstaller
+build/
+dist/
+*.spec
+!buildozer.spec
+
+# OS
+.DS_Store
+Thumbs.db
+
+# ffmpeg binaries (not needed for Android build)
+ffmpeg_bin/
+
+# IDEs
+.vscode/
+.idea/
